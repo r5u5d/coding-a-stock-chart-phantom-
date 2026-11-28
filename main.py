@@ -23,11 +23,11 @@ def order_book(levels:  int = 6):
     asks.clear()
     for i in range(1,levels + 1):
         bids.append({
-            "bid_price" : stock_price+(tick*i),
+            "bid_price" : stock_price-(tick*i),
             "bid_volume" : random.randint(10,120)
         })
         asks.append({
-            "ask_price" : stock_price-(tick*i),
+            "ask_price" : stock_price+(tick*i),
             "ask_volume" : random.randint(10,120)
         })
    
@@ -37,16 +37,22 @@ def order_book(levels:  int = 6):
 def price(open,close,change_orders,now,volume_imbalance,stock_price):
     if now > change_orders:
         order_book()
+      
+        absorption = random.uniform(0.00001,0.3)
         mid_price = (bids[0]['bid_price'] + asks[0]['ask_price'])/2
-        volume_imbalance += (bids[0]['bid_volume'] - asks[0]['ask_volume']) /(bids[0]['bid_volume'] + asks[0]['ask_volume'])
-        if volume_imbalance > mid_price - tick/2:
-            print("chekc")
-            absorption = random.uniform(0.00001,0.3)
-            change = mid_price-volume_imbalance + absorption
-            stock_price += change 
-            volume_imbalance -= absorption
-        change_orders += 1000
-    return stock_price,change_orders
+        volume_imbalance += ((bids[0]['bid_volume'] - asks[0]['ask_volume']) /(abs(bids[0]['bid_volume']) + abs(asks[0]['ask_volume'])))
+        if volume_imbalance > mid_price - bids[0]['bid_price'] :         
+            change = mid_price-bids[0]['bid_price'] + volume_imbalance + absorption    
+            stock_price += change /10
+            volume_imbalance -= absorption + volume_imbalance/10
+        elif volume_imbalance < mid_price - asks[0]['ask_price']:
+            change = mid_price - asks[0]['ask_price'] + volume_imbalance  -absorption
+            stock_price -= change/10
+            volume_imbalance += absorption - volume_imbalance/10
+
+
+        change_orders = now + 200
+    return stock_price,change_orders,volume_imbalance
    
 def price_decider():
     pass
@@ -58,7 +64,9 @@ class candlestick():
     def draw_candle(self,target_surface):
         pygame.draw.rect(target_surface,(255,255,255),self.rect)
 candle = candlestick(x,y,width,height)
+candle_1second = 0
 while running:
+    now = pygame.time.get_ticks()
     screen.fill((0,0,0))
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
@@ -70,10 +78,21 @@ while running:
                 running = False
     candlestick(x,y,width,height)
     candle.draw_candle(screen)
-    
-    price(open,close,change_orders,now,volume_imbalance,stock_price)
+    order_book()
+    stock_price,change_orders,volume_imbalance = price(open,close,change_orders,now,volume_imbalance,stock_price)
 
-    print(stock_price)
-   
+    if volume_imbalance > 5:
+        volume_imbalance = 5
+    elif volume_imbalance < -5:
+        volume_imbalance = -5
+
+    if now > candle_1second:
+        close=stock_price
+        print(close)
+        open = stock_price
+        print(open)
+        candle_1second = now +5000
+
+
     pygame.display.flip()
     clock.tick(60)
