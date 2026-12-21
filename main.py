@@ -1,5 +1,8 @@
 
-#buy and sell function
+#1. Scrolling & Camera Reset Are Broken (candle_x Does Two Jobs)
+#2. Candles Disappear Permanently if Price Leaves ~50–150
+#4. Input Box Traps Keyboard Controls
+#4. Input Box Traps Keyboard Controls
 import pygame
 volume = 0
 import random
@@ -42,6 +45,7 @@ sell_rect = sized_sell_button.get_rect(topleft=(500, 410))
 font = pygame.font.Font(None, 32)
 input_box = pygame.Rect(500, 300, 140, 36)  # x, y, width, height
 input_text = ""
+status_msg = ""
 input_active = False
 color_inactive = pygame.Color('gray')
 color_active = pygame.Color('white')
@@ -116,38 +120,37 @@ class candlestick():
 order_book()
 while running:
     screen.fill((0,0,0))
+    stock_price = max(0.01, stock_price)
     now = pygame.time.get_ticks()
     current_high = max(current_high, stock_price)
     current_low = min(current_low, stock_price)
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
-
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             mouse_pos = event.pos
-        
+
             if buy_rect.collidepoint(mouse_pos):
-                if input_text.isdigit():
-                    sizing = int(input_text)
-                    total_cost = sizing * stock_price
-                    if sizing > 0 and total_cost <= cash:
-                        cash -= total_cost
-                        stock_owned += sizing
-                        print(f"Bought {sizing} shares. Remaining cash: {cash:.2f}")
-                        input_text = ""
-                    else:
-                        print("Not enough cash or invalid amount.")
+                input_active = False
+                # Use the typed number, or default to 1 if the box is empty
+                sizing = int(input_text) if input_text.isdigit() else 1
+                total_cost = sizing * stock_price
+                if sizing > 0 and total_cost <= cash:
+                    cash -= total_cost
+                    stock_owned += sizing
+                    status_msg = f"Bought {sizing} share(s)"
+                else:
+                    status_msg = "Not enough cash!"
 
             elif sell_rect.collidepoint(mouse_pos):
-                if input_text.isdigit():
-                    sizing = int(input_text)
-                    if 0 < sizing <= stock_owned:
-                        cash += sizing * stock_price
-                        stock_owned -= sizing
-                        print(f"Sold {sizing} shares. Remaining cash: {cash:.2f}")
-                        input_text = ""
-                    else:
-                        print("Not enough shares to sell.")
+                input_active = False
+                sizing = int(input_text) if input_text.isdigit() else 1
+                if 0 < sizing <= stock_owned:
+                    cash += sizing * stock_price
+                    stock_owned -= sizing
+                    status_msg = f"Sold {sizing} share(s)"
+                else:
+                    status_msg = "Not enough shares!"
             else:
                 input_active = input_box.collidepoint(mouse_pos)
         elif event.type == pygame.KEYDOWN:
@@ -251,8 +254,14 @@ while running:
     pygame.draw.rect(screen, (30, 30, 30), input_box)     
     pygame.draw.rect(screen, color, input_box, 2)        
 
-    txt_surface = font.render(input_text, True, (255, 255, 255))
+    if input_text:
+        txt_surface = font.render(input_text, True, (255, 255, 255))
+    else:
+        txt_surface = font.render("Shares (1)", True, (120, 120, 120))
     screen.blit(txt_surface, (input_box.x + 8, input_box.y + 8))
+
+    if status_msg:
+        screen.blit(big_font.render(status_msg, True, (255, 255, 0)), (500, 475))
 
 
 
