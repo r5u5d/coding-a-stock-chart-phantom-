@@ -1,8 +1,6 @@
 
 #buy and sell function
-
 import pygame
-
 volume = 0
 import random
 pygame.init()
@@ -13,11 +11,16 @@ running = True
 stock_price = 100
 close_price = 100
 close= 0
+buy_button = pygame.image.load("c:\\Users\\jayde\\Downloads\\hackclub projects\\coding_a_trading_chart(phantom)-20261202T072526Z-1-001\\buy_button.png")
+sized_buy_button = pygame.transform.scale(buy_button, (100, 50))
+sell_button = pygame.image.load("c:\\Users\\jayde\\Downloads\\hackclub projects\\coding_a_trading_chart(phantom)-20261202T072526Z-1-001\\sell_button.png")
+sized_sell_button = pygame.transform.scale(sell_button, (100, 50))
 change_orders = 0
 open_price = 100
 tick = 1.0
 open_candle = 1000
 price_list = []
+stock_owned = 0
 next_candle_close = now + 1000
 volume_imbalance = 0
 current_high = stock_price
@@ -28,12 +31,20 @@ print(f"Day 1 has started.")
 cash = 10000
 autoscroll = False
 volume_timer = now
-font = pygame.font.Font(None, 12)
+small_font = pygame.font.Font(None, 12)
 big_font = pygame.font.Font(None, 32)
 bids = []  #buyers best price
 wick = []
 asks = [] #sellers best price
 candles = []
+buy_rect = sized_buy_button.get_rect(topleft=(500, 350))
+sell_rect = sized_sell_button.get_rect(topleft=(500, 410))
+font = pygame.font.Font(None, 32)
+input_box = pygame.Rect(500, 300, 140, 36)  # x, y, width, height
+input_text = ""
+input_active = False
+color_inactive = pygame.Color('gray')
+color_active = pygame.Color('white')
 def order_book(levels:  int = 6):
     bids.clear()
     asks.clear()
@@ -96,56 +107,89 @@ class candlestick():
         else:
             pygame.draw.line(target_surface,(255,0,0),(self.rect.x + self.rect.width//2,self.high_y),(self.rect.x + self.rect.width//2,self.low_y),2)
             pygame.draw.rect(target_surface,(255,0,0),self.rect)
-        target_surface.blit(font.render(f"{self.close_price:.2f}", True, (255, 255, 255)), (self.rect.x, self.high_y - 16)) 
+        target_surface.blit(small_font.render(f"{self.close_price:.2f}", True, (255, 255, 255)), (self.rect.x, self.high_y - 16)) 
         
         vol_height = max(2, self.volume / 20)
         vol_rect = pygame.Rect(self.rect.x, 580 - vol_height, self.rect.width, vol_height)
         pygame.draw.rect(target_surface, (255, 255, 255), vol_rect)
         
-
+order_book()
 while running:
     screen.fill((0,0,0))
     now = pygame.time.get_ticks()
     current_high = max(current_high, stock_price)
     current_low = min(current_low, stock_price)
-   
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
+
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            mouse_pos = event.pos
+        
+            if buy_rect.collidepoint(mouse_pos):
+                if input_text.isdigit():
+                    sizing = int(input_text)
+                    total_cost = sizing * stock_price
+                    if sizing > 0 and total_cost <= cash:
+                        cash -= total_cost
+                        stock_owned += sizing
+                        print(f"Bought {sizing} shares. Remaining cash: {cash:.2f}")
+                        input_text = ""
+                    else:
+                        print("Not enough cash or invalid amount.")
+
+            elif sell_rect.collidepoint(mouse_pos):
+                if input_text.isdigit():
+                    sizing = int(input_text)
+                    if 0 < sizing <= stock_owned:
+                        cash += sizing * stock_price
+                        stock_owned -= sizing
+                        print(f"Sold {sizing} shares. Remaining cash: {cash:.2f}")
+                        input_text = ""
+                    else:
+                        print("Not enough shares to sell.")
+            else:
+                input_active = input_box.collidepoint(mouse_pos)
         elif event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
                 running = False
-            if event.key == pygame.K_RETURN:
-                running = False
-            if event.key == pygame.K_LEFT:
-                for c in candles:
-                    c.rect.x -= 88
-                candle_x -= 88
-            if event.key == pygame.K_RIGHT:
-                for c in candles:
-                    c.rect.x += 88
-                candle_x += 88
-            if event.key == pygame.K_UP:
-                for c in candles:
-                    c.rect.y -= 30
-                    c.high_y -= 30
-                    c.low_y -= 30
-                candle_y -= 30
-            if event.key == pygame.K_DOWN:
-                for c in candles:
-                    c.rect.y += 30
-                    c.high_y += 30
-                    c.low_y += 30
-                candle_y += 30
-            if event.key == pygame.K_SPACE:
-                for c in candles:
-                    c.rect.y -= candle_y
-                    c.high_y -= candle_y
-                    c.low_y -= candle_y
-                    c.rect.x -= candle_x - 50
-                candle_x = 50
-                candle_y = 0
-    
+            elif input_active:
+                if event.key == pygame.K_BACKSPACE:
+                    input_text = input_text[:-1]
+                elif event.unicode.isdigit():
+                    input_text += event.unicode
+            else:
+                if event.key == pygame.K_ESCAPE:
+                    running = False
+                if event.key == pygame.K_LEFT:
+                    for c in candles:
+                        c.rect.x -= 88
+                    candle_x -= 88
+                if event.key == pygame.K_RIGHT:
+                    for c in candles:
+                        c.rect.x += 88
+                    candle_x += 88
+                if event.key == pygame.K_UP:
+                    for c in candles:
+                        c.rect.y -= 30
+                        c.high_y -= 30
+                        c.low_y -= 30
+                    candle_y -= 30
+                if event.key == pygame.K_DOWN:
+                    for c in candles:
+                        c.rect.y += 30
+                        c.high_y += 30
+                        c.low_y += 30
+                    candle_y += 30
+                if event.key == pygame.K_SPACE:
+                    for c in candles:
+                        c.rect.y -= candle_y
+                        c.high_y -= candle_y
+                        c.low_y -= candle_y
+                        c.rect.x -= candle_x - 50
+                    candle_x = 50
+                    candle_y = 0
+        
         
     if now >= next_candle_close:
         
@@ -198,6 +242,21 @@ while running:
     screen.blit(big_font.render(f"Stock Price: {stock_price:.2f}", True, (255, 255, 255)), (100, 10))
     screen.blit(big_font.render(f"click arrow keys to move chart, press space to reset", True, (255, 255, 255)), (100, 50))
     screen.blit(big_font.render(f"Day: {day_counter}", True, (255, 255, 255)), (100, 90))
+    screen.blit(sized_buy_button, buy_rect)
+    screen.blit(sized_sell_button, sell_rect)
+
+    
+    screen.blit(big_font.render(f"Shares: {stock_owned}", True, (255, 255, 255)), (100, 170))
+    color = color_active if input_active else color_inactive
+    pygame.draw.rect(screen, (30, 30, 30), input_box)     
+    pygame.draw.rect(screen, color, input_box, 2)        
+
+    txt_surface = font.render(input_text, True, (255, 255, 255))
+    screen.blit(txt_surface, (input_box.x + 8, input_box.y + 8))
+
+
+
+
     if now >= volume_timer + 100:
         volume += abs(bids[0]['bid_volume'] + asks[0]['ask_volume'])
         volume_timer = now
