@@ -1,14 +1,16 @@
+#make the new trading day thing
+
+
+
 import pygame
+
+
 import random
 pygame.init()
 now = pygame.time.get_ticks()
 screen = pygame.display.set_mode((800,600))
 clock = pygame.time.Clock()
 running = True
-open_x=10
-open_y=29
-width=30
-height =30
 stock_price = 100
 close_price = 100
 close= 0
@@ -54,6 +56,7 @@ def price(change_orders,now,volume_imbalance,stock_price):
             change = mid_price - asks[0]['ask_price'] + volume_imbalance  -absorption
             stock_price += change/10
             volume_imbalance += absorption - volume_imbalance/10
+        stock_price = random.uniform(-2,2) + stock_price
 
 
         change_orders = now + 200
@@ -62,27 +65,23 @@ def price(change_orders,now,volume_imbalance,stock_price):
 
 candle_x = 0
 class candlestick():
-    def __init__(self,open_x,open_y,width,height,open_price,close_price,stock_price,candle_x):
-        
-        candle_x += 16
+    def __init__(self,open_price,close_price,candle_x):
         open_x = 20 + candle_x
         width = 16
-        open_y = 2*stock_price
-        change_height = open_price - close_price
-        height = change_height + height
-        self.rect = pygame.Rect(open_x,open_y,width,height)  
+        open_y = 300 - (max(open_price, close_price) - 100) * 8
+        height = max(6, abs(close_price - open_price) * 24)
+        self.rect = pygame.Rect(open_x,open_y,width,height) 
+        self.close_price = close_price
+       
     
     def draw_candle(self,target_surface):
         pygame.draw.rect(target_surface,(255,255,255),self.rect)
-        target_surface.blit(font.render(f"{stock_price:.2f}", True, (255, 255, 255)), (self.rect.x, self.rect.y - 20))
+        target_surface.blit(font.render(f"{self.close_price:.2f}", True, (255, 255, 255)), (self.rect.x, self.rect.y - 20)) 
        
-
-#draw_candle uses the global stock_price instead of the candle's own price
-#Candle geometry (negative height & inverted Y-axis)
+move_candle = now + 10000
 while running:
     screen.fill((0,0,0))
     now = pygame.time.get_ticks()
-    
    
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
@@ -94,7 +93,7 @@ while running:
                 running = False
     if now >= next_candle_close:
         close_price = stock_price
-        candles.append(candlestick(open_x, open_y, width, height, open_price, close_price, stock_price, candle_x))
+        candles.append(candlestick(open_price,close_price,candle_x))
         price_list.append(stock_price)
         candle_x += 22
         open_price = close_price
@@ -102,6 +101,10 @@ while running:
 
     for c in candles:
         c.draw_candle(target_surface=screen)
+    if now >= move_candle:
+        for c in candles:
+            c.rect.x -= 88
+        move_candle = now + 10000
     
     screen.blit(font.render(f"{stock_price:.2f}", True, (255, 255, 255)), (100, 10))
 
