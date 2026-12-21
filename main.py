@@ -1,12 +1,9 @@
-#make the new trading day thing/ moving scrolling candlestick chart
+
 #buy and sell function
-#New Trading Day Divider
-
-
 
 import pygame
 
-
+volume = 0
 import random
 pygame.init()
 now = pygame.time.get_ticks()
@@ -25,8 +22,12 @@ next_candle_close = now + 1000
 volume_imbalance = 0
 current_high = stock_price
 current_low = stock_price
-
-
+day_counter = 1
+day_timer = now 
+print(f"Day 1 has started.")
+cash = 10000
+autoscroll = False
+volume_timer = now
 font = pygame.font.Font(None, 12)
 big_font = pygame.font.Font(None, 32)
 bids = []  #buyers best price
@@ -59,10 +60,10 @@ def price(change_orders,now,volume_imbalance,stock_price):
             stock_price += change /10
             volume_imbalance -= absorption + volume_imbalance/10
         elif volume_imbalance < mid_price - asks[0]['ask_price']:
-            change = mid_price - asks[0]['ask_price'] + volume_imbalance  -absorption
+            change = mid_price - asks[0]['ask_price'] + volume_imbalance-absorption
             stock_price += change/10
             volume_imbalance += absorption - volume_imbalance/10
-        stock_price = random.uniform(-2,2) + stock_price
+        stock_price = random.uniform(-1,1) + stock_price
 
 
         change_orders = now + 200
@@ -71,8 +72,9 @@ def price(change_orders,now,volume_imbalance,stock_price):
 
 candle_x = 0
 candle_y = 0
+open_x = 0
 class candlestick():
-    def __init__(self,open_price,close_price,candle_x,current_high,current_low,candle_y):
+    def __init__(self,open_price,close_price,candle_x,current_high,current_low,candle_y,open_x,volume):
         open_x = 20 + candle_x
         width = 16
         open_y = 300 - (max(open_price, close_price) - 100) * 12  + candle_y
@@ -82,7 +84,11 @@ class candlestick():
         self.open_price = open_price
         self.high_y = 300 - (current_high - 100) * 12 + candle_y
         self.low_y = 300 - (current_low - 100) * 12 + candle_y
+        self.volume = volume
+
         
+
+               
     def draw_candle(self,target_surface):
         if self.close_price >= self.open_price:
             pygame.draw.line(target_surface,(0,255,0),(self.rect.x + self.rect.width//2,self.high_y),(self.rect.x + self.rect.width//2,self.low_y),2)
@@ -91,6 +97,11 @@ class candlestick():
             pygame.draw.line(target_surface,(255,0,0),(self.rect.x + self.rect.width//2,self.high_y),(self.rect.x + self.rect.width//2,self.low_y),2)
             pygame.draw.rect(target_surface,(255,0,0),self.rect)
         target_surface.blit(font.render(f"{self.close_price:.2f}", True, (255, 255, 255)), (self.rect.x, self.high_y - 16)) 
+        
+        vol_height = max(2, self.volume / 20)
+        vol_rect = pygame.Rect(self.rect.x, 580 - vol_height, self.rect.width, vol_height)
+        pygame.draw.rect(target_surface, (255, 255, 255), vol_rect)
+        
 
 while running:
     screen.fill((0,0,0))
@@ -134,28 +145,35 @@ while running:
                     c.rect.x -= candle_x - 50
                 candle_x = 50
                 candle_y = 0
-
+    
         
     if now >= next_candle_close:
         
         close_price = stock_price
-        candles.append(candlestick(open_price,close_price,candle_x,current_high,current_low,candle_y))
+        candles.append(candlestick(open_price,close_price,candle_x,current_high,current_low,candle_y,open_x,volume))
         price_list.append(stock_price)
         candle_x += 22
         open_price = close_price
         current_high = stock_price
         current_low = stock_price
+        volume = 0
         next_candle_close = now + 1000
     else:
-        live_candle = candlestick(open_price, stock_price, candle_x, current_high, current_low, candle_y)
+        live_candle = candlestick(open_price, stock_price, candle_x, current_high, current_low, candle_y,open_x,volume)
         live_candle.draw_candle(target_surface=screen)
 
-
-            
+    if now >= day_timer + 20000:  
+        day_counter += 1
+        print(f"Day {day_counter} has started.")
+        day_timer = now
 
     for c in candles:
         c.draw_candle(target_surface=screen)
-    if candle_x >= 700:
+    if candle_x >= len(candles) * 22 + 700 and autoscroll == True:
+        for c in candles:
+            c.rect.x -= 22
+        candle_x -= 22
+    elif candle_x >= 700:
         for c in candles:
             c.rect.x -= 22
         candle_x -= 22
@@ -175,12 +193,15 @@ while running:
             c.high_y += 30
             c.low_y += 30
         candle_y += 30
-    
-    screen.blit(big_font.render(f"{stock_price:.2f}", True, (255, 255, 255)), (100, 10))
-    screen.blit(big_font.render(f"click arrow keys to move chart, press space to reset", True, (255, 255, 255)), (100, 50))
-
     stock_price,change_orders,volume_imbalance = price(change_orders,now,volume_imbalance,stock_price)
-    
+    screen.blit(big_font.render(f"Cash: {cash:.2f}", True, (255, 255, 255)), (100, 130))
+    screen.blit(big_font.render(f"Stock Price: {stock_price:.2f}", True, (255, 255, 255)), (100, 10))
+    screen.blit(big_font.render(f"click arrow keys to move chart, press space to reset", True, (255, 255, 255)), (100, 50))
+    screen.blit(big_font.render(f"Day: {day_counter}", True, (255, 255, 255)), (100, 90))
+    if now >= volume_timer + 100:
+        volume += abs(bids[0]['bid_volume'] + asks[0]['ask_volume'])
+        volume_timer = now
+
     if volume_imbalance > 5:
         volume_imbalance = 5
     elif volume_imbalance < -5:
