@@ -1,4 +1,5 @@
-#make the new trading day thing
+#make the new trading day thing/ moving scrolling candlestick chart
+#buy and sell function
 
 
 
@@ -21,6 +22,9 @@ open_candle = 1000
 price_list = []
 next_candle_close = now + 1000
 volume_imbalance = 0
+current_high = stock_price
+current_low = stock_price
+move_candle = now + 10000
 
 font = pygame.font.Font(None, 24)
 bids = []  #buyers best price
@@ -65,23 +69,26 @@ def price(change_orders,now,volume_imbalance,stock_price):
 
 candle_x = 0
 class candlestick():
-    def __init__(self,open_price,close_price,candle_x):
+    def __init__(self,open_price,close_price,candle_x,current_high,current_low):
         open_x = 20 + candle_x
         width = 16
-        open_y = 300 - (max(open_price, close_price) - 100) * 8
-        height = max(6, abs(close_price - open_price) * 24)
+        open_y = 300 - (max(open_price, close_price) - 100) * 12
+        height = max(6, abs(close_price - open_price) * 12)
         self.rect = pygame.Rect(open_x,open_y,width,height) 
         self.close_price = close_price
-       
-    
+        self.high_y = 300 - (current_high - 100) * 12
+        self.low_y = 300 - (current_low - 100) * 12
+        
     def draw_candle(self,target_surface):
+        pygame.draw.line(target_surface,(255,255,255),(self.rect.x + self.rect.width//2,self.high_y),(self.rect.x + self.rect.width//2,self.low_y),2)
         pygame.draw.rect(target_surface,(255,255,255),self.rect)
         target_surface.blit(font.render(f"{self.close_price:.2f}", True, (255, 255, 255)), (self.rect.x, self.rect.y - 20)) 
-       
-move_candle = now + 10000
+
 while running:
     screen.fill((0,0,0))
     now = pygame.time.get_ticks()
+    current_high = max(current_high, stock_price)
+    current_low = min(current_low, stock_price)
    
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
@@ -92,18 +99,23 @@ while running:
             if event.key == pygame.K_RETURN:
                 running = False
     if now >= next_candle_close:
+        
         close_price = stock_price
-        candles.append(candlestick(open_price,close_price,candle_x))
+        candles.append(candlestick(open_price,close_price,candle_x,current_high,current_low))
         price_list.append(stock_price)
         candle_x += 22
         open_price = close_price
         next_candle_close = now + 1000
+        current_high = stock_price
+        current_low = stock_price
+            
 
     for c in candles:
         c.draw_candle(target_surface=screen)
     if now >= move_candle:
         for c in candles:
             c.rect.x -= 88
+        candle_x -= 88
         move_candle = now + 10000
     
     screen.blit(font.render(f"{stock_price:.2f}", True, (255, 255, 255)), (100, 10))
