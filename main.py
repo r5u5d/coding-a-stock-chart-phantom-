@@ -129,10 +129,9 @@ while running:
             running = False
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             mouse_pos = event.pos
-
             if buy_rect.collidepoint(mouse_pos):
                 input_active = False
-                # Use the typed number, or default to 1 if the box is empty
+ 
                 sizing = int(input_text) if input_text.isdigit() else 1
                 total_cost = sizing * stock_price
                 if sizing > 0 and total_cost <= cash:
