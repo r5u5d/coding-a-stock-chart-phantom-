@@ -13,12 +13,17 @@ run it on your local computer using the source code in the github/itch.io and ma
     I have always wanted to code something like this, i have tried in scratch but didnt succeed(i wasnt that good) this project,even if i dont get a finished product here i have learnt something on the way
 ---
 # Difficulties along the way
-
+- this was a more challenging project then my other game, i learned a lot however, how the orderbooks work and how differenet levels of it can actually change price
 ---
 # needed dependencies(to run locally)
 - python
-- pygame(if dont have )
+- pygame(if dont have run pip install pygame)
 ---
 # built on
 - python and pygame
 ---
+# use of ai?
+- yes more heavily used in this project(mainly for generation of bg and assets)(and on code for only the order book part.)
+- to make it uploadable onto itch.io
+---
+g
