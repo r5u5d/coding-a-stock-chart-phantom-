@@ -1,4 +1,5 @@
-
+#make math work
+#make game part so like u have to have x amount of money by this day and make like a play again scren etc
 import pygame
 volume = 0
 import random
@@ -18,10 +19,11 @@ start_button = pygame.image.load("start_button.jpeg")
 sized_start_button = pygame.transform.scale(start_button, (200, 100))
 bg = pygame.image.load("bg_image.jpeg")
 sized_bg = pygame.transform.scale(bg, (800, 600))
-game_bg = pygame.image.load
+game_bg = pygame.image.load("game_bg.jpeg")
+sized_game_bg = pygame.transform.scale(game_bg,(800,600))
 change_orders = 0
 open_price = 100
-tick = 1.0
+tick = 0.01
 open_candle = 1000
 price_list = []
 stock_owned = 0
@@ -36,60 +38,65 @@ cash = 10000
 autoscroll = False
 volume_timer = now
 small_font = pygame.font.Font(None, 12)
-big_font = pygame.font.Font(None, 32)
+big_font = pygame.font.Font(None , 32)
+ui_font = pygame.font.Font(None, 24)
+hint_font = pygame.font.Font(None, 18)
+
 bids = []  #buyers best price
 wick = []
 asks = [] #sellers best price
 candles = []
-buy_rect = sized_buy_button.get_rect(topleft=(500, 350))
-sell_rect = sized_sell_button.get_rect(topleft=(500, 410))
-font = pygame.font.Font(None, 32)
-input_box = pygame.Rect(500, 300, 140, 36)  
+buy_rect = sized_buy_button.get_rect(topleft=(650, 390))
+sell_rect = sized_sell_button.get_rect(topleft=(650, 452))
+input_box = pygame.Rect(618, 340, 164, 34) 
 pygame.mixer.init()
 pygame.mixer.music.load("the_mountain-cartoon-background-649207.ogg")
-
 input_text = ""
 status_msg = ""
 input_active = False
 show_start_screen = True
 color_inactive = pygame.Color('gray')
 color_active = pygame.Color('white')
-def order_book(levels:  int = 6):
+def order_book(stock_price, levels: int = 6):
     bids.clear()
     asks.clear()
-    for i in range(1,levels + 1):
+    base_price = round(stock_price / tick) * tick
+    
+    for i in range(1, levels + 1):
         bids.append({
-            "bid_price" : stock_price-(tick*i),
-            "bid_volume" : random.randint(10,120)
+            "bid_price": round(base_price - (tick * i), 4),
+            "bid_volume": random.randint(10, 120)
         })
         asks.append({
-            "ask_price" : stock_price+(tick*i),
-            "ask_volume" : random.randint(10,120)
+            "ask_price": round(base_price + (tick * i), 4),
+            "ask_volume": random.randint(10, 120)
         })
-
-
-def price(change_orders,now,volume_imbalance,stock_price):
+impact_strength = 0.006   
+volatility = 0.007 
+def price(change_orders, now, volume_imbalance, stock_price,impact_strength,volatility):
     if now > change_orders:
-        order_book()
+        order_book(stock_price)
+        events = random.randint(1,100)
+        if events == 1:
+            asks[0]['ask_volume'] += 1000
+        elif events == 2:
+            bids[0]['bid_volume'] += 1000
+        bid_vol = sum(b['bid_volume'] for b in bids)
+        ask_vol = sum(a['ask_volume'] for a in asks)
       
-        absorption = random.uniform(0.00001,0.3)
-        mid_price = (bids[0]['bid_price'] + asks[0]['ask_price'])/2
-        volume_imbalance += ((bids[0]['bid_volume'] - asks[0]['ask_volume']) /(abs(bids[0]['bid_volume']) + abs(asks[0]['ask_volume'])))
-        if volume_imbalance > mid_price - bids[0]['bid_price'] :         
-            change = mid_price-bids[0]['bid_price'] + volume_imbalance + absorption    
-            stock_price += change /10
-            volume_imbalance -= absorption + volume_imbalance/10
-        elif volume_imbalance < mid_price - asks[0]['ask_price']:
-            change = mid_price - asks[0]['ask_price'] + volume_imbalance-absorption
-            stock_price += change/10
-            volume_imbalance += absorption - volume_imbalance/10
-        stock_price = random.uniform(-1,1) + stock_price
 
-
+        total_vol = abs(bid_vol) + abs(ask_vol)
+        current_imbalance = (bid_vol - ask_vol) / total_vol if total_vol > 0 else 0
+        volume_imbalance = (volume_imbalance * 0.6) + (current_imbalance * 0.4)
+             
+        imbalance_return = volume_imbalance * impact_strength
+        noise_return = random.gauss(0, volatility)
+        stock_price *= (1 + imbalance_return + noise_return)
+        
+        
         change_orders = now + 200
-    return stock_price,change_orders,volume_imbalance
-   
 
+    return stock_price, change_orders, volume_imbalance
 candle_x = 0
 candle_y = 0
 open_x = 0
@@ -105,10 +112,6 @@ class candlestick():
         self.high_y = 300 - (current_high - 100) * 12 + candle_y
         self.low_y = 300 - (current_low - 100) * 12 + candle_y
         self.volume = volume
-
-        
-
-               
     def draw_candle(self,target_surface):
         if self.close_price >= self.open_price:
             pygame.draw.line(target_surface,(0,255,0),(self.rect.x + self.rect.width//2,self.high_y),(self.rect.x + self.rect.width//2,self.low_y),2)
@@ -118,11 +121,11 @@ class candlestick():
             pygame.draw.rect(target_surface,(255,0,0),self.rect)
         target_surface.blit(small_font.render(f"{self.close_price:.2f}", True, (255, 255, 255)), (self.rect.x, self.high_y - 16)) 
         
-        vol_height = max(2, self.volume / 20)
-        vol_rect = pygame.Rect(self.rect.x, 580 - vol_height, self.rect.width, vol_height)
-        pygame.draw.rect(target_surface, (255, 255, 255), vol_rect)
+        vol_height = min(95,max(2, self.volume / 25))
+        vol_rect = pygame.Rect(self.rect.x, 570 - vol_height, self.rect.width, vol_height)
+        pygame.draw.rect(target_surface, (90, 110, 130), vol_rect)
         
-order_book()
+order_book(stock_price)
 next_music = True
 pygame.mixer.music.play()
 while running:
@@ -144,7 +147,9 @@ while running:
             pygame.mixer.music.load("the_mountain-beautiful-background-649211.ogg")
             pygame.mixer.music.play(start=1)
             next_music = False
+
         screen.fill((0,0,0))
+        screen.blit(sized_game_bg,(0,0))
         stock_price = max(0.01, stock_price)
         now = pygame.time.get_ticks()
         current_high = max(current_high, stock_price)
@@ -244,7 +249,7 @@ while running:
             for c in candles:
                 c.rect.x -= 22
             candle_x -= 22
-        elif candle_x >= 700:
+        elif candle_x >= 520:
             for c in candles:
                 c.rect.x -= 22
             candle_x -= 22
@@ -264,32 +269,29 @@ while running:
                 c.high_y += 30
                 c.low_y += 30
             candle_y += 30
-        stock_price,change_orders,volume_imbalance = price(change_orders,now,volume_imbalance,stock_price)
-        screen.blit(big_font.render(f"Cash: {cash:.2f}", True, (255, 255, 255)), (100, 130))
-        screen.blit(big_font.render(f"Stock Price: {stock_price:.2f}", True, (255, 255, 255)), (100, 10))
-        screen.blit(big_font.render(f"click arrow keys to move chart, press space to reset", True, (255, 255, 255)), (100, 50))
-        screen.blit(big_font.render(f"Day: {day_counter}", True, (255, 255, 255)), (100, 90))
+        stock_price,change_orders,volume_imbalance = price(change_orders,now,volume_imbalance,stock_price,impact_strength,volatility)
+        screen.blit(ui_font.render(f"Day: {day_counter}", True, (180, 195, 210)), (616, 18))
+        screen.blit(big_font.render(f"${stock_price:.2f}", True, (255, 255, 255)), (616, 46))
+        screen.blit(hint_font.render(f"Best Bid: {bids[0]['bid_price']:.2f} ({bids[0]['bid_volume']})", True, (80, 220, 120)), (616, 86))
+        screen.blit(hint_font.render(f"Best Ask: {asks[0]['ask_price']:.2f} ({asks[0]['ask_volume']})", True, (235, 85, 85)), (616, 108))
+        screen.blit(hint_font.render("Arrow keys: Pan chart  |  Space: Reset view  |  Esc: Quit", True, (130, 145, 165)), (14, 578))
+        screen.blit(ui_font.render(f"Cash: ${cash:,.2f}", True, (255, 255, 255)), (616, 146))
+        screen.blit(ui_font.render(f"Shares: {stock_owned}", True, (255, 255, 255)), (616, 174))
         screen.blit(sized_buy_button, buy_rect)
         screen.blit(sized_sell_button, sell_rect)
 
-        
-        screen.blit(big_font.render(f"Shares: {stock_owned}", True, (255, 255, 255)), (100, 170))
         color = color_active if input_active else color_inactive
         pygame.draw.rect(screen, (30, 30, 30), input_box)     
         pygame.draw.rect(screen, color, input_box, 2)        
 
         if input_text:
-            txt_surface = font.render(input_text, True, (255, 255, 255))
+            txt_surface = ui_font.render(input_text, True, (255, 255, 255))
         else:
-            txt_surface = font.render("Shares (1)", True, (120, 120, 120))
+            txt_surface = ui_font.render("Shares (1)", True, (120, 120, 120))
         screen.blit(txt_surface, (input_box.x + 8, input_box.y + 8))
 
         if status_msg:
-            screen.blit(big_font.render(status_msg, True, (255, 255, 0)), (500, 475))
-
-
-
-
+            screen.blit(big_font.render(status_msg, True, (255, 255, 0)), (608, 525))
         if now >= volume_timer + 100:
             volume += abs(bids[0]['bid_volume'] + asks[0]['ask_volume'])
             volume_timer = now
