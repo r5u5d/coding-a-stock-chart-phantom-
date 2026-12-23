@@ -1,7 +1,7 @@
 
+#power ups
 #make game part so like u have to have x amount of money by this day and make like a play again scren etc
 #understand how math works for this 
-#make camera center
 import pygame
 volume = 0
 import random
@@ -50,9 +50,25 @@ buy_rect = sized_buy_button.get_rect(topleft=(650, 390))
 sell_rect = sized_sell_button.get_rect(topleft=(650, 452))
 input_box = pygame.Rect(618, 340, 164, 34) 
 pygame.mixer.init()
-pygame.mixer.music.load("the_mountain-cartoon-background-649207.ogg")
+start_sound = pygame.mixer.Sound("the_mountain-cartoon-background-649207.ogg")
+game_sound = pygame.mixer.Sound("Tides_of_a_Far_Sun.ogg")
+talking_sound = pygame.mixer.Sound("just-sans-talking.ogg")
+talking_bg_sound = pygame.mixer.Sound("megalovania.ogg")
+animation_finish = pygame.mixer.Sound("freesound_community-game-start-6104.ogg")
+start_channel = pygame.mixer.Channel(0)
+game_channel = pygame.mixer.Channel(1)
+talking_channel = pygame.mixer.Channel(2)
+talking_bg_channel = pygame.mixer.Channel(3)
+animation_channel = pygame.mixer.Channel(4)
 input_text = ""
 status_msg = ""
+cool_text = "WELCOME TO THE CORPORATE LADDER. > "
+cool_text_2 =  "OBJECTIVE: MEET KPIs. > EXIT STRATEGY: $100000."
+seen_text = ""
+seen_text_2 = ""
+show_character = 50
+shown_character = -1
+shown_character_2 = -36
 input_active = False
 show_start_screen = True
 color_inactive = pygame.Color('gray')
@@ -124,10 +140,10 @@ class candlestick():
         vol_height = min(95,max(2, self.volume / 25))
         vol_rect = pygame.Rect(self.rect.x, 570 - vol_height, self.rect.width, vol_height)
         pygame.draw.rect(target_surface, (90, 110, 130), vol_rect)
-        
+show_animation = False
 order_book(stock_price)
 next_music = True
-pygame.mixer.music.play()
+start_channel.play(start_sound,loops=-1)
 while running:
     now = pygame.time.get_ticks()
     if show_start_screen == True:
@@ -140,25 +156,60 @@ while running:
             if event.type == pygame.QUIT:
                 running = False
             if event.type == pygame.KEYDOWN:
-                if pygame.K_ESCAPE:
+                if event.key == pygame.K_ESCAPE:
+                    running = False
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if sized_start_button.get_rect(topleft=(300, 450)).collidepoint(event.pos):
+                    show_animation = True
+                    show_start_screen = False
+                    start_channel.pause()
+                    talking_channel.play(talking_sound,loops=-1)
+                    talking_bg_channel.play(talking_bg_sound, loops=-1)
+        
+    elif show_animation == True:
+        screen.fill((0,0,0))
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
                     running = False
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if sized_start_button.get_rect(topleft=(300, 450)).collidepoint(event.pos):
                     volume_timer = now
                     day_timer = now 
+                    talking_channel.pause()
+                    talking_bg_channel.pause()
+                    animation_channel.play(animation_finish, loops=0)
+                    game_channel.play(game_sound, loops=-1,fade_ms=5000)
+                    game_sound.set_volume(0.4)
                     next_candle_close = now + 1000
                     show_start_screen = False
-            
+                    show_animation = False 
+        if show_character < now:
+            shown_character += 1
+            shown_character_2 +=1
+            if len(seen_text) != len(cool_text):
+                seen_text += cool_text[shown_character]
+                screen.blit(big_font.render(f"{seen_text}", True, (255, 255, 255)), (150,200))
+                show_character = now + 50
+            else:
+                if len(seen_text_2) != len(cool_text_2):
+                    seen_text_2 += cool_text_2[shown_character_2]
+                    screen.blit(big_font.render(f"{seen_text}", True, (255, 255, 255)), (150,200))
+                    screen.blit(big_font.render(f"{seen_text_2}", True, (255, 255, 255)), (150,245))
+                    show_character = now + 50
+                else: 
+                    talking_channel.pause()
+                    screen.blit(sized_start_button, (300, 450))
+                    screen.blit(big_font.render(f"{seen_text}", True, (255, 255, 255)), (150,200))
+                    screen.blit(big_font.render(f"{seen_text_2}", True, (255, 255, 255)), (150,245))
+                    screen.blit(big_font.render(f"Click start to enter", True,(255, 255, 255)), (150,280))
+              
     else:
-        if next_music == True:
-            pygame.mixer.music.load("the_mountain-beautiful-background-649211.ogg")
-            pygame.mixer.music.play(start=1)
-            next_music = False
-
         screen.fill((0,0,0))
         screen.blit(sized_game_bg,(0,0))
         stock_price = max(0.01, stock_price)
-        
         current_high = max(current_high, stock_price)
         current_low = min(current_low, stock_price)
         for event in pygame.event.get():
@@ -238,7 +289,7 @@ while running:
                         
         if auto_follow_y == True:
             current_y = 300 - (stock_price - 100) * 20 + candle_y
-        if current_y < 80 or current_y >= 450:
+            if current_y < 80 or current_y >= 450:
                 target_y = (stock_price - 100) * 20
                 shift_y = round(target_y - candle_y)
                 for c in candles:
